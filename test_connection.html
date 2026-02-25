@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test de Connexion Backend</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .response {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Test de Connexion Backend CyberLab</h1>
+        
+        <div id="status" class="status info">
+            <strong>Statut:</strong> En cours de test...
+        </div>
+
+        <h2>📡 Test des Endpoints</h2>
+        
+        <button onclick="testStatus()">Tester /api/status</button>
+        <button onclick="testModels()">Tester /api/models</button>
+        <button onclick="testHealth()">Tester /api/health</button>
+        
+        <h2>💬 Test de Chat</h2>
+        
+        <textarea id="message" placeholder="Entrez votre message ici...">Bonjour, comment ça va ?</textarea>
+        <button onclick="testChat()">Envoyer le message</button>
+        
+        <div id="response" class="response">
+            Les réponses apparaîtront ici...
+        </div>
+
+        <h2>📊 Logs</h2>
+        <div id="logs" class="response">
+            Les logs apparaîtront ici...
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        
+        function log(message) {
+            const logs = document.getElementById('logs');
+            const timestamp = new Date().toLocaleTimeString();
+            logs.textContent = `[${timestamp}] ${message}\n` + logs.textContent;
+        }
+
+        function updateStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.className = `status ${type}`;
+            status.innerHTML = `<strong>Statut:</strong> ${message}`;
+        }
+
+        async function testStatus() {
+            try {
+                log('📡 Test de /api/status...');
+                const response = await fetch(`${API_BASE}/api/status`);
+                const data = await response.json();
+                log('✅ /api/status OK: ' + JSON.stringify(data));
+                updateStatus('Backend connecté avec succès !', 'success');
+            } catch (error) {
+                log('❌ Erreur /api/status: ' + error.message);
+                updateStatus('Erreur de connexion au backend', 'error');
+            }
+        }
+
+        async function testModels() {
+            try {
+                log('📡 Test de /api/models...');
+                const response = await fetch(`${API_BASE}/api/models`);
+                const data = await response.json();
+                log('✅ /api/models OK: ' + JSON.stringify(data));
+            } catch (error) {
+                log('❌ Erreur /api/models: ' + error.message);
+            }
+        }
+
+        async function testHealth() {
+            try {
+                log('📡 Test de /api/health...');
+                const response = await fetch(`${API_BASE}/api/health`);
+                const data = await response.json();
+                log('✅ /api/health OK: ' + JSON.stringify(data));
+            } catch (error) {
+                log('❌ Erreur /api/health: ' + error.message);
+            }
+        }
+
+        async function testChat() {
+            const message = document.getElementById('message').value;
+            const responseDiv = document.getElementById('response');
+            
+            if (!message.trim()) {
+                log('❌ Veuillez entrer un message');
+                return;
+            }
+
+            try {
+                log('💬 Envoi du message: ' + message);
+                responseDiv.textContent = 'Envoi en cours...';
+                
+                const response = await fetch(`${API_BASE}/api/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: message }),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                log('✅ Réponse reçue: ' + JSON.stringify(data));
+                
+                responseDiv.innerHTML = `
+                    <strong>🤖 Réponse IA:</strong><br>
+                    ${data.response}<br><br>
+                    <strong>🔗 Sources:</strong><br>
+                    ${data.sources.map(source => `• ${source}`).join('<br>')}
+                `;
+                
+                updateStatus('Chat fonctionnel !', 'success');
+                
+            } catch (error) {
+                log('❌ Erreur de chat: ' + error.message);
+                responseDiv.textContent = 'Erreur: ' + error.message;
+                updateStatus('Erreur de chat', 'error');
+            }
+        }
+
+        // Test automatique au chargement
+        window.onload = function() {
+            log('🚀 Démarrage des tests de connexion...');
+            setTimeout(testStatus, 1000);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+/* 3D Animations Styles */
+
+@keyframes orbit {
+  0% {
+    transform: rotate(0deg) translateX(30px) rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg) translateX(30px) rotate(-360deg);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  25% {
+    transform: translateY(-10px) translateX(5px);
+  }
+  50% {
+    transform: translateY(0px) translateX(-5px);
+  }
+  75% {
+    transform: translateY(10px) translateX(5px);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes glow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(0, 255, 255, 0.8);
+  }
+}
+
+@keyframes neural-pulse {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes hologram {
+  0%, 100% {
+    background: linear-gradient(45deg, transparent, rgba(0, 255, 255, 0.1), transparent);
+  }
+  50% {
+    background: linear-gradient(45deg, transparent, rgba(255, 0, 255, 0.2), transparent);
+  }
+}
+
+/* 3D Transform Classes */
+.transform-3d {
+  transform-style: preserve-3d;
+  perspective: 1000px;
+}
+
+.rotate-y-3d {
+  transform: rotateY(var(--rotation, 0deg));
+}
+
+.translate-z-3d {
+  transform: translateZ(var(--z, 0px));
+}
+
+/* 3D Effects */
+.glow-3d {
+  box-shadow: 
+    0 0 20px rgba(0, 255, 255, 0.5),
+    0 0 40px rgba(0, 255, 255, 0.3),
+    0 0 60px rgba(0, 255, 255, 0.1);
+}
+
+.neon-glow {
+  text-shadow: 
+    0 0 10px rgba(0, 255, 255, 0.8),
+    0 0 20px rgba(0, 255, 255, 0.6),
+    0 0 30px rgba(0, 255, 255, 0.4);
+}
+
+.hologram-effect {
+  position: relative;
+  overflow: hidden;
+}
+
+.hologram-effect::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: linear-gradient(45deg, transparent, rgba(0, 255, 255, 0.1), transparent);
+  animation: hologram 3s linear infinite;
+  z-index: 1;
+}
+
+/* 3D Particles */
+.particle-3d {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: radial-gradient(circle, rgba(0, 255, 255, 0.8), transparent);
+  border-radius: 50%;
+  animation: float 3s ease-in-out infinite;
+}
+
+/* 3D Grid */
+.grid-3d {
+  background-image: 
+    linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 50px 50px;
+  transform: perspective(1000px) rotateX(60deg);
+}
+
+/* 3D Cards */
+.card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.3s ease;
+}
+
+.card-3d:hover {
+  transform: rotateY(5deg) translateZ(10px);
+}
+
+.card-3d::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(0, 255, 255, 0.1), transparent);
+  transform: translateZ(-1px);
+  border-radius: inherit;
+}
+
+/* 3D Buttons */
+.button-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: all 0.3s ease;
+}
+
+.button-3d:hover {
+  transform: translateY(-2px);
+}
+
+.button-3d::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(0, 255, 255, 0.2), transparent);
+  transform: translateZ(-1px);
+  border-radius: inherit;
+}
+
+/* 3D Input Fields */
+.input-3d {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.input-3d::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(0, 255, 255, 0.05), transparent);
+  transform: translateZ(-1px);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* 3D Scrollbar */
+.scrollbar-3d::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scrollbar-3d::-webkit-scrollbar-track {
+  background: rgba(0, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+.scrollbar-3d::-webkit-scrollbar-thumb {
+  background: linear-gradient(to bottom, #00ffff, #0080ff);
+  border-radius: 4px;
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+/* 3D Loading Animation */
+.loading-3d {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid transparent;
+  border-top: 2px solid #00ffff;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  transform-style: preserve-3d;
+  transform: rotateX(60deg);
+}
+
+/* 3D Neural Network */
+.neural-network {
+  position: relative;
+  overflow: hidden;
+}
+
+.neural-network::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(circle at 20% 50%, rgba(0, 255, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 80% 50%, rgba(255, 0, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 50% 20%, rgba(0, 255, 0, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 50% 80%, rgba(255, 255, 0, 0.1) 0%, transparent 50%);
+  animation: neural-pulse 4s ease-in-out infinite;
+}
+
+/* Responsive 3D */
+@media (max-width: 768px) {
+  .transform-3d {
+    perspective: 500px;
+  }
+  
+  .card-3d:hover {
+    transform: rotateY(3deg) translateZ(5px);
+  }
+}

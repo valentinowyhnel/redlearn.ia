@@ -1,0 +1,16 @@
+llama-index
+llama-index-tools-brightdata
+llama-index-llms-openai
+llama-index-vector-stores-chroma
+chromadb
+python-dotenv
+requests
+beautifulsoup4
+feedparser
+sentence-transformers
+streamlit
+pandas
+torch
+transformers
+fastapi
+uvicorn

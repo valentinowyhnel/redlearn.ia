@@ -1,0 +1,212 @@
+/* Styles pour QuantumHeader */
+
+/* Animation de déploiement */
+@keyframes expand-header {
+  0% {
+    transform: perspective(1000px) rotateX(5deg) scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: perspective(1000px) rotateX(2deg) scale(1.02);
+    opacity: 0.9;
+  }
+  100% {
+    transform: perspective(1000px) rotateX(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes collapse-header {
+  0% {
+    transform: perspective(1000px) rotateX(0deg) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: perspective(1000px) rotateX(2deg) scale(1.02);
+    opacity: 0.9;
+  }
+  100% {
+    transform: perspective(1000px) rotateX(5deg) scale(0.95);
+    opacity: 0.8;
+  }
+}
+
+/* Effet de particules au survol */
+@keyframes particle-float {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1);
+    opacity: 0.6;
+  }
+  25% {
+    transform: translateY(-10px) translateX(5px) scale(1.1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translateY(0px) translateX(-5px) scale(0.9);
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(10px) translateX(5px) scale(1.05);
+    opacity: 0.7;
+  }
+}
+
+/* Effet de glow au survol */
+@keyframes glow-pulse {
+  0%, 100% {
+    box-shadow: 
+      0 0 40px rgba(0, 255, 255, 0.3),
+      inset 0 0 20px rgba(0, 255, 255, 0.1);
+  }
+  50% {
+    box-shadow: 
+      0 0 60px rgba(0, 255, 255, 0.5),
+      inset 0 0 30px rgba(0, 255, 255, 0.2);
+  }
+}
+
+/* Classes d'animation */
+.expand-animation {
+  animation: expand-header 0.5s ease-out forwards;
+}
+
+.collapse-animation {
+  animation: collapse-header 0.5s ease-out forwards;
+}
+
+.particle-float {
+  animation: particle-float 2s ease-in-out infinite;
+}
+
+.glow-pulse {
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+
+/* Effet de suivi de la souris */
+.mouse-trail {
+  position: absolute;
+  pointer-events: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 255, 255, 0.3), transparent);
+  transform: translate(-50%, -50%);
+  transition: all 0.1s ease-out;
+}
+
+/* Effet de ripple */
+@keyframes ripple {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+.ripple-effect {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 255, 255, 0.3), transparent);
+  animation: ripple 0.6s ease-out;
+  pointer-events: none;
+}
+
+/* Effet de scan */
+@keyframes scan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+.scan-effect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.8), transparent);
+  animation: scan 2s linear infinite;
+  pointer-events: none;
+}
+
+/* Effet de grille */
+.grid-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.grid-overlay.active {
+  opacity: 0.3;
+}
+
+/* Effet de bordure animée */
+@keyframes border-pulse {
+  0%, 100% {
+    border-color: rgba(0, 255, 255, 0.3);
+    box-shadow: 
+      0 0 20px rgba(0, 255, 255, 0.3),
+      inset 0 0 10px rgba(0, 255, 255, 0.1);
+  }
+  50% {
+    border-color: rgba(0, 255, 255, 0.6);
+    box-shadow: 
+      0 0 40px rgba(0, 255, 255, 0.6),
+      inset 0 0 20px rgba(0, 255, 255, 0.3);
+  }
+}
+
+.border-pulse {
+  animation: border-pulse 2s ease-in-out infinite;
+}
+
+/* Effet de texte néon */
+@keyframes neon-glow {
+  0%, 100% {
+    text-shadow: 
+      0 0 10px rgba(0, 255, 255, 0.8),
+      0 0 20px rgba(0, 255, 255, 0.6),
+      0 0 30px rgba(0, 255, 255, 0.4);
+  }
+  50% {
+    text-shadow: 
+      0 0 20px rgba(0, 255, 255, 1),
+      0 0 40px rgba(0, 255, 255, 0.8),
+      0 0 60px rgba(0, 255, 255, 0.6);
+  }
+}
+
+.neon-text {
+  animation: neon-glow 2s ease-in-out infinite;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .expand-animation,
+  .collapse-animation {
+    animation-duration: 0.3s;
+  }
+  
+  .particle-float {
+    animation-duration: 1.5s;
+  }
+  
+  .glow-pulse {
+    animation-duration: 1.5s;
+  }
+}
