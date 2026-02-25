@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 
 const CyberNavbar = ({ activeView, setActiveView }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const menuItems = [
+  const menuItems = useMemo(() => [
     { id: 'dashboard', label: 'Dashboard', icon: '🏠️', description: 'Vue d\'ensemble et statistiques' },
     { id: 'ia-chat', label: 'AI Assistant', icon: '🤖', description: 'Chat IA avec header dépliable' },
     { id: 'vuln-labs', label: 'Vulnerability Labs', icon: '🛡️', description: 'Laboratoires vulnérables réalistes' },
     { id: 'ai-labs', label: 'AI Lab Generator', icon: '🔬', description: 'Générateur de labs classiques' },
     { id: 'quiz', label: 'Security Quiz', icon: '📝', description: 'Tests de connaissances' },
     { id: 'settings', label: 'Settings', icon: '⚙️', description: 'Configuration système' }
-  ];
+  ], []);
 
   const toggleMobileMenu = () => {
     setMobileMenuOpen(!mobileMenuOpen);

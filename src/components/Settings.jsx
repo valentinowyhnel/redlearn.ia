@@ -1,16 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const Settings = () => {
-  const [settings, setSettings] = useState({
-    theme: 'dark',
-    language: 'fr',
-    notifications: true,
-    autoSave: true,
-    voiceEnabled: true,
-    securityLevel: 'high'
+  const [settings, setSettings] = useState(() => {
+    const savedSettings = localStorage.getItem('cyberlab_settings');
+    return savedSettings ? JSON.parse(savedSettings) : {
+      theme: 'dark',
+      language: 'fr',
+      notifications: true,
+      autoSave: true,
+      voiceEnabled: true,
+      securityLevel: 'high'
+    };
   });
 
   const [activeTab, setActiveTab] = useState('general');
+
+  useEffect(() => {
+    localStorage.setItem('cyberlab_settings', JSON.stringify(settings));
+  }, [settings]);
 
   const handleSettingChange = (key, value) => {
     setSettings(prev => ({

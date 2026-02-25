@@ -60,17 +60,65 @@ const VulnLabGenerator = () => {
       setProgress(Math.min(currentProgress, 95));
     }
 
-    // Création du laboratoire vulnérable
-    setCurrentStep('Laboratoire vulnérable créé avec succès!');
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const lab = createVulnerableLab(prompt);
-    setGeneratedLab(lab);
-    setProgress(100);
-    setShowBinary(false);
-    setIsGenerating(false);
-    setCurrentStep('');
-    setLabStatus('ready');
+    // Appel au backend pour générer le laboratoire
+    try {
+      setCurrentStep('Génération par l\'IA du backend...');
+      const response = await fetch('http://localhost:8000/api/labs/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: prompt,
+          skill_level: 'intermediate'
+        })
+      });
+
+      if (!response.ok) throw new Error('Erreur backend');
+      const data = await response.json();
+
+      // Adaptation des données pour le frontend
+      const lab = {
+        ...data,
+        vulnType: data.category || 'security',
+        cve: 'CVE-ANALYZE-PENDING',
+        application: {
+          name: 'Target System',
+          type: 'Generated Environment',
+          technology: 'Multiple',
+          description: data.description
+        },
+        vulnerability: {
+          type: data.category || 'Security Vulnerability',
+          description: data.description,
+          location: 'Remote Target',
+          impact: 'Potential System Compromise'
+        },
+        flag: 'FLAG{IA_GENERATED_LAB_SUCCESS}',
+        tools: (data.tools_required || []).map(t => ({ name: t, purpose: 'Lab Tool' })),
+        reasoning: data.description,
+        commands: (data.steps || []).flatMap(s => s.commands || []),
+        solution: data.solution || 'Solution provided in steps.'
+      };
+
+      setCurrentStep('Laboratoire vulnérable créé avec succès!');
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      setGeneratedLab(lab);
+      setProgress(100);
+      setShowBinary(false);
+      setIsGenerating(false);
+      setCurrentStep('');
+      setLabStatus('ready');
+    } catch (error) {
+      console.error('Error generating lab:', error);
+      alert('Erreur lors de la génération du lab par le backend. Utilisation du mode local.');
+
+      const lab = createVulnerableLab(prompt);
+      setGeneratedLab(lab);
+      setProgress(100);
+      setShowBinary(false);
+      setIsGenerating(false);
+      setCurrentStep('');
+    }
   };
 
   const createVulnerableLab = (userPrompt) => {
