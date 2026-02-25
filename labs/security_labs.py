@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from enum import Enum
 import uuid
+import threading
+import os
 
 class DifficultyLevel(Enum):
     BEGINNER = "beginner"
@@ -22,8 +24,6 @@ class LabCategory(Enum):
     IOT_SECURITY = "iot_security"
 
 class SecurityLab:
-    """Classe pour représenter un laboratoire de sécurité"""
-    
     def __init__(self, 
                  title: str,
                  description: str,
@@ -31,12 +31,12 @@ class SecurityLab:
                  difficulty: DifficultyLevel,
                  learning_objectives: List[str],
                  prerequisites: List[str],
-                 estimated_time: int,  # en minutes
+                 estimated_time: int,
                  tools_required: List[str],
                  steps: List[Dict],
                  hints: List[str],
                  solution: str,
-                 references: List[str]):
+                 references_list: List[str]):
         
         self.id = str(uuid.uuid4())
         self.title = title
@@ -50,320 +50,148 @@ class SecurityLab:
         self.steps = steps
         self.hints = hints
         self.solution = solution
-        self.references = references
+        self.references = references_list
         self.created_at = datetime.now().isoformat()
         self.user_progress = {}
 
+class SQLiteConnectionPool:
+    def __init__(self, db_path: str, max_connections: int = 5):
+        self.db_path = db_path
+        self.max_connections = max_connections
+        self.connections = []
+        self._lock = threading.Lock()
+
+    def get_connection(self):
+        with self._lock:
+            if self.connections:
+                return self.connections.pop()
+            return sqlite3.connect(self.db_path, check_same_thread=False)
+
+    def release_connection(self, conn):
+        with self._lock:
+            if len(self.connections) < self.max_connections:
+                self.connections.append(conn)
+            else:
+                conn.close()
+
 class LabGenerator:
-    """Générateur de laboratoires de sécurité adaptatifs"""
-    
     def __init__(self, model_manager):
         self.model_manager = model_manager
-        self.db_path = "./security_labs.db"
+        self.db_path = os.getenv("CYBERLAB_DB_PATH", "./security_labs.db")
+        self.pool = SQLiteConnectionPool(self.db_path)
         self._init_database()
     
     def _init_database(self):
-        """Initialise la base de données des labs"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS labs (
-                id TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                description TEXT NOT NULL,
-                category TEXT NOT NULL,
-                difficulty TEXT NOT NULL,
-                learning_objectives TEXT,
-                prerequisites TEXT,
-                estimated_time INTEGER,
-                tools_required TEXT,
-                steps TEXT,
-                hints TEXT,
-                solution TEXT,
-                references TEXT,
-                created_at TEXT,
-                user_progress TEXT
-            )
-        ''')
-        
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS user_profiles (
-                user_id TEXT PRIMARY KEY,
-                skill_level TEXT,
-                completed_labs TEXT,
-                current_focus TEXT,
-                preferred_categories TEXT,
-                created_at TEXT,
-                updated_at TEXT
-            )
-        ''')
-        
-        conn.commit()
-        conn.close()
+        conn = self.pool.get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS labs (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    difficulty TEXT NOT NULL,
+                    learning_objectives TEXT,
+                    prerequisites TEXT,
+                    estimated_time INTEGER,
+                    tools_required TEXT,
+                    steps TEXT,
+                    hints TEXT,
+                    solution TEXT,
+                    references_list TEXT,
+                    created_at TEXT,
+                    user_progress TEXT
+                )
+            ''')
+            conn.commit()
+        finally:
+            self.pool.release_connection(conn)
     
-    async def generate_lab(self, 
-                          topic: str,
-                          user_skill_level: DifficultyLevel,
+    async def generate_lab(self, topic: str, user_skill_level: DifficultyLevel,
                           preferred_category: Optional[LabCategory] = None,
                           custom_requirements: Optional[str] = None) -> SecurityLab:
-        """Génère un laboratoire personnalisé"""
-        
-        # Construire le prompt pour le modèle IA
         prompt = self._build_lab_prompt(topic, user_skill_level, preferred_category, custom_requirements)
-        
-        # Obtenir la réponse du modèle actuel
         response = await self.model_manager.generate_response(prompt)
-        
-        # Parser la réponse et créer le lab
         lab = self._parse_lab_response(response, topic, user_skill_level, preferred_category)
-        
-        # Sauvegarder le lab
         self._save_lab(lab)
-        
         return lab
     
-    def _build_lab_prompt(self, 
-                         topic: str,
-                         skill_level: DifficultyLevel,
-                         category: Optional[LabCategory],
-                         custom_requirements: Optional[str]) -> str:
-        
-        prompt = f"""
-Génère un laboratoire de sécurité complet sur le thème : "{topic}"
+    def _build_lab_prompt(self, topic, skill_level, category, custom_requirements) -> str:
+        return f"Génère un lab JSON pour {topic}, niveau {skill_level.value}"
 
-Niveau de l'utilisateur : {skill_level.value}
-Catégorie : {category.value if category else 'libre'}
-Requirements spécifiques : {custom_requirements or 'Aucun'}
-
-Crée un laboratoire STRUCTURÉ au format JSON avec les sections suivantes :
-
-1. title: Titre accrocheur
-2. description: Description claire du scénario
-3. category: {', '.join([c.value for c in LabCategory])}
-4. difficulty: {skill_level.value}
-5. learning_objectives: Liste des objectifs d'apprentissage
-6. prerequisites: Compétences requises
-7. estimated_time: Temps estimé en minutes
-8. tools_required: Outils nécessaires
-9. steps: Étapes détaillées (chaque étape avec "step", "description", "commands", "expected_output")
-10. hints: Indices progressifs (3 indices)
-11. solution: Solution complète et détaillée
-12. references: Ressources d'apprentissage
-
-IMPORTANT :
-- Adapte la complexité au niveau {skill_level.value}
-- Sois précis et pratique
-- Inclut des commandes réelles
-- Fournis des explications claires
-- Respecte le contexte de cybersécurité
-"""
-
-        return prompt
-    
     def _parse_lab_response(self, response: str, topic: str, skill_level: DifficultyLevel, category: Optional[LabCategory]) -> SecurityLab:
-        """Parse la réponse du modèle et crée un objet SecurityLab"""
-        
         try:
-            # Essayer de parser comme JSON
-            if response.strip().startswith('{'):
-                data = json.loads(response)
-            else:
-                # Extraire le JSON de la réponse
-                start = response.find('{')
-                end = response.rfind('}') + 1
-                if start != -1 and end != 0:
-                    data = json.loads(response[start:end])
-                else:
-                    raise ValueError("Pas de JSON trouvé")
-            
-            return SecurityLab(
-                title=data.get('title', f'Lab: {topic}'),
-                description=data.get('description', f'Laboratoire sur {topic}'),
-                category=LabCategory(data.get('category', 'web_security')),
-                difficulty=DifficultyLevel(data.get('difficulty', skill_level.value)),
-                learning_objectives=data.get('learning_objectives', []),
-                prerequisites=data.get('prerequisites', []),
-                estimated_time=data.get('estimated_time', 60),
-                tools_required=data.get('tools_required', []),
-                steps=data.get('steps', []),
-                hints=data.get('hints', []),
-                solution=data.get('solution', 'Solution à détailler'),
-                references=data.get('references', [])
-            )
-            
-        except Exception as e:
-            # Fallback en cas d'erreur de parsing
+            start = response.find('{')
+            end = response.rfind('}') + 1
+            data = json.loads(response[start:end]) if start != -1 else {}
+            return self._data_to_lab(data, topic, skill_level, category)
+        except:
             return self._create_fallback_lab(topic, skill_level, category)
-    
-    def _create_fallback_lab(self, topic: str, skill_level: DifficultyLevel, category: Optional[LabCategory]) -> SecurityLab:
-        """Crée un lab de base en cas d'erreur"""
-        
+
+    def _data_to_lab(self, data, topic, skill_level, category) -> SecurityLab:
         return SecurityLab(
-            title=f"Laboratoire {topic}",
-            description=f"Exploration des concepts de sécurité liés à {topic}",
-            category=category or LabCategory.WEB_SECURITY,
-            difficulty=skill_level,
-            learning_objectives=[f"Comprendre les bases de {topic}"],
-            prerequisites=[f"Notions de sécurité de base"],
-            estimated_time=45,
-            tools_required=["Terminal", "Navigateur web"],
-            steps=[
-                {
-                    "step": 1,
-                    "description": "Recherche d'informations",
-                    "commands": ["echo 'Recherche sur {topic}'"],
-                    "expected_output": "Informations de base"
-                }
-            ],
-            hints=["Commence par les concepts fondamentaux"],
-            solution="Solution détaillée à développer",
-            references=["https://owasp.org/"]
+            title=data.get('title', f'Lab: {topic}'),
+            description=data.get('description', f'Laboratoire sur {topic}'),
+            category=LabCategory(data.get('category', category.value if category else 'web_security')),
+            difficulty=DifficultyLevel(data.get('difficulty', skill_level.value)),
+            learning_objectives=data.get('learning_objectives', []),
+            prerequisites=data.get('prerequisites', []),
+            estimated_time=data.get('estimated_time', 60),
+            tools_required=data.get('tools_required', []),
+            steps=data.get('steps', []),
+            hints=data.get('hints', []),
+            solution=data.get('solution', 'Solution à détailler'),
+            references_list=data.get('references_list', [])
         )
-    
+
+    def _create_fallback_lab(self, topic, skill_level, category) -> SecurityLab:
+        return self._data_to_lab({}, topic, skill_level, category)
+
     def _save_lab(self, lab: SecurityLab):
-        """Sauvegarde le laboratoire dans la base de données"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            INSERT OR REPLACE INTO labs 
-            (id, title, description, category, difficulty, learning_objectives,
-             prerequisites, estimated_time, tools_required, steps, hints,
-             solution, references, created_at, user_progress)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            lab.id,
-            lab.title,
-            lab.description,
-            lab.category.value,
-            lab.difficulty.value,
-            json.dumps(lab.learning_objectives),
-            json.dumps(lab.prerequisites),
-            lab.estimated_time,
-            json.dumps(lab.tools_required),
-            json.dumps(lab.steps),
-            json.dumps(lab.hints),
-            lab.solution,
-            json.dumps(lab.references),
-            lab.created_at,
-            json.dumps(lab.user_progress)
-        ))
-        
-        conn.commit()
-        conn.close()
-    
+        conn = self.pool.get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                INSERT OR REPLACE INTO labs
+                (id, title, description, category, difficulty, learning_objectives,
+                 prerequisites, estimated_time, tools_required, steps, hints,
+                 solution, references_list, created_at, user_progress)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (
+                lab.id, lab.title, lab.description, lab.category.value, lab.difficulty.value,
+                json.dumps(lab.learning_objectives), json.dumps(lab.prerequisites),
+                lab.estimated_time, json.dumps(lab.tools_required), json.dumps(lab.steps),
+                json.dumps(lab.hints), lab.solution, json.dumps(lab.references),
+                lab.created_at, json.dumps(lab.user_progress)
+            ))
+            conn.commit()
+        finally:
+            self.pool.release_connection(conn)
+
     def get_lab(self, lab_id: str) -> Optional[SecurityLab]:
-        """Récupère un laboratoire par ID"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('SELECT * FROM labs WHERE id = ?', (lab_id,))
-        row = cursor.fetchone()
-        conn.close()
-        
-        if row:
-            return self._row_to_lab(row)
-        return None
-    
-    def get_labs_by_category(self, category: LabCategory, difficulty: Optional[DifficultyLevel] = None) -> List[SecurityLab]:
-        """Récupère les laboratoires par catégorie et difficulté"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        if difficulty:
-            cursor.execute('SELECT * FROM labs WHERE category = ? AND difficulty = ?', 
-                         (category.value, difficulty.value))
-        else:
-            cursor.execute('SELECT * FROM labs WHERE category = ?', (category.value,))
-        
-        rows = cursor.fetchall()
-        conn.close()
-        
-        return [self._row_to_lab(row) for row in rows]
-    
+        conn = self.pool.get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM labs WHERE id = ?', (lab_id,))
+            row = cursor.fetchone()
+            return self._row_to_lab(row) if row else None
+        finally:
+            self.pool.release_connection(conn)
+
     def _row_to_lab(self, row) -> SecurityLab:
-        """Convertit une ligne de base de données en objet SecurityLab"""
+        def safe_json(val, default):
+            try: return json.loads(val) if val else default
+            except: return default
+
         lab = SecurityLab(
-            title=row[1],
-            description=row[2],
-            category=LabCategory(row[3]),
-            difficulty=DifficultyLevel(row[4]),
-            learning_objectives=json.loads(row[5]) if row[5] else [],
-            prerequisites=json.loads(row[6]) if row[6] else [],
-            estimated_time=row[7],
-            tools_required=json.loads(row[8]) if row[8] else [],
-            steps=json.loads(row[9]) if row[9] else [],
-            hints=json.loads(row[10]) if row[10] else [],
-            solution=row[11],
-            references=json.loads(row[12]) if row[12] else []
+            title=row[1], description=row[2], category=LabCategory(row[3]),
+            difficulty=DifficultyLevel(row[4]), learning_objectives=safe_json(row[5], []),
+            prerequisites=safe_json(row[6], []), estimated_time=row[7],
+            tools_required=safe_json(row[8], []), steps=safe_json(row[9], []),
+            hints=safe_json(row[10], []), solution=row[11], references_list=safe_json(row[12], [])
         )
         lab.id = row[0]
         lab.created_at = row[13]
-        lab.user_progress = json.loads(row[14]) if row[14] else {}
+        lab.user_progress = safe_json(row[14], {})
         return lab
-    
-    def get_predefined_labs(self) -> List[SecurityLab]:
-        """Retourne quelques laboratoires prédéfinis"""
-        return [
-            SecurityLab(
-                title="Injection SQL Basique",
-                description="Apprendre à identifier et exploiter les vulnérabilités d'injection SQL",
-                category=LabCategory.WEB_SECURITY,
-                difficulty=DifficultyLevel.BEGINNER,
-                learning_objectives=[
-                    "Comprendre ce qu'est une injection SQL",
-                    "Identifier les points d'entrée vulnérables",
-                    "Exploiter une injection SQL basique"
-                ],
-                prerequisites=["Notions de base en SQL", "Compréhension des formulaires web"],
-                estimated_time=45,
-                tools_required=["Navigateur web", "Burp Suite Community"],
-                steps=[
-                    {
-                        "step": 1,
-                        "description": "Analyser le formulaire de connexion",
-                        "commands": ["# Observer les paramètres POST"],
-                        "expected_output": "Identification des champs username/password"
-                    },
-                    {
-                        "step": 2,
-                        "description": "Tester une injection basique",
-                        "commands": ["admin' OR '1'='1"],
-                        "expected_output": "Connexion réussie avec injection"
-                    }
-                ],
-                hints=[
-                    "Essayez de modifier la requête SQL avec des guillemets",
-                    "Utilisez l'opérateur OR pour contourner l'authentification",
-                    "Pensez à commenter le reste de la requête avec --"
-                ],
-                solution="L'injection ' OR '1'='1 transforme la requête en toujours vraie...",
-                references=["https://owasp.org/www-community/attacks/SQL_Injection"]
-            ),
-            SecurityLab(
-                title="Analyse de Paquets Réseau",
-                description="Utiliser Wireshark pour analyser le trafic réseau",
-                category=LabCategory.NETWORK_SECURITY,
-                difficulty=DifficultyLevel.INTERMEDIATE,
-                learning_objectives=[
-                    "Maîtriser Wireshark",
-                    "Identifier différents protocoles",
-                    "Détecter les anomalies réseau"
-                ],
-                prerequisites=["Notions de base en réseaux", "TCP/IP"],
-                estimated_time=60,
-                tools_required=["Wireshark", "Machine virtuelle"],
-                steps=[
-                    {
-                        "step": 1,
-                        "description": "Capturer le trafic réseau",
-                        "commands": ["# Démarrer Wireshark et sélectionner l'interface"],
-                        "expected_output": "Capture des paquets en temps réel"
-                    }
-                ],
-                hints=["Utilisez des filtres pour isoler le trafic intéressant"],
-                solution="Analyse des paquets HTTP/HTTPS et identification des protocoles...",
-                references=["https://www.wireshark.org/docs/"]
-            )
-        ]

@@ -68,17 +68,47 @@ const AILabGenerator = () => {
       setProgress(Math.min(currentProgress, 95));
     }
 
-    // Génération finale du lab
-    setCurrentStep('Création du laboratoire terminée!');
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Créer le laboratoire généré
-    const lab = createGeneratedLab(prompt);
-    setGeneratedLab(lab);
-    setProgress(100);
-    setShowBinary(false);
-    setIsGenerating(false);
-    setCurrentStep('');
+    // Appel au backend pour générer le laboratoire
+    try {
+      setCurrentStep('Génération par l\'IA du backend...');
+      const response = await fetch('http://localhost:8000/api/labs/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: prompt,
+          skill_level: 'intermediate'
+        })
+      });
+
+      if (!response.ok) throw new Error('Erreur backend');
+      const data = await response.json();
+
+      // Adaptation des données pour le frontend (le backend renvoie déjà la structure SecurityLab)
+      const lab = {
+        ...data,
+        id: data.lab_id || `generated-${Date.now()}`,
+        generated_at: new Date().toISOString()
+      };
+
+      setCurrentStep('Laboratoire créé avec succès!');
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      setGeneratedLab(lab);
+      setProgress(100);
+      setShowBinary(false);
+      setIsGenerating(false);
+      setCurrentStep('');
+    } catch (error) {
+      console.error('Error generating lab:', error);
+      alert('Erreur lors de la génération du lab par le backend. Utilisation du mode local.');
+
+      const lab = createGeneratedLab(prompt);
+      setGeneratedLab(lab);
+      setProgress(100);
+      setShowBinary(false);
+      setIsGenerating(false);
+      setCurrentStep('');
+    }
   };
 
   const createGeneratedLab = (userPrompt) => {

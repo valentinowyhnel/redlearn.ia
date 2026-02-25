@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 import asyncio
 import uvicorn
+import time
 from agent_claude import ClaudeCyberAgent
 import logging
 import sys
@@ -29,6 +30,10 @@ from simple_labs import get_all_labs, get_lab_by_id
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Cache simple pour les optimisations
+search_cache = {}
+rate_limit_db = {}
+
 # Initialisation de FastAPI
 app = FastAPI(
     title="Cyber Security API",
@@ -49,6 +54,12 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     message: str
     category: str | None = None
+
+class LabRequest(BaseModel):
+    topic: str
+    skill_level: str = "intermediate"
+    category: str | None = None
+    custom_requirements: str | None = None
 
 class ChatResponse(BaseModel):
     response: str
@@ -138,6 +149,15 @@ async def get_status():
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     """Endpoint principal pour le chat avec l'agent."""
+    # Rate limiting simple
+    client_ip = "default"  # Pour la démo, on utilise une clé fixe ou on pourrait extraire l'IP
+    now = time.time()
+    if client_ip in rate_limit_db:
+        last_request = rate_limit_db[client_ip]
+        if now - last_request < 1:  # 1 requête par seconde max
+            raise HTTPException(status_code=429, detail="Too many requests")
+    rate_limit_db[client_ip] = now
+
     try:
         if not agent:
             raise HTTPException(status_code=503, detail="Agent non initialisé")
@@ -171,6 +191,12 @@ async def chat(request: ChatRequest):
         if category is None:
             category = None  # Garder None pour la recherche générale
         
+        # Vérification du cache
+        cache_key = f"{message}_{category}"
+        if cache_key in search_cache:
+            logger.info("Récupération depuis le cache")
+            return search_cache[cache_key]
+
         # Rechercher des ressources pertinentes
         results = agent.search_resources(message, category)
         
@@ -228,12 +254,16 @@ async def chat(request: ChatRequest):
             sources_list = "\n".join([f"🔗 {url}" for url, _, _, _, _ in results])
             clean_response = f"{clean_response}\n\n📚 **Ressources trouvées:**\n{sources_list}"
         
-        return ChatResponse(
+        response_obj = ChatResponse(
             response=clean_response,
             sources=[url for url, _, _, _, _ in results],
             category=category
         )
         
+        # Mise en cache
+        search_cache[cache_key] = response_obj
+        return response_obj
+
     except HTTPException:
         raise
     except Exception as e:
@@ -278,12 +308,7 @@ async def get_models():
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/labs/generate")
-async def generate_lab(
-    topic: str,
-    skill_level: str = "intermediate",
-    category: str = None,
-    custom_requirements: str = None
-):
+async def generate_lab(request: LabRequest):
     """Génère un laboratoire de sécurité personnalisé"""
     try:
         if not lab_generator:
@@ -293,25 +318,30 @@ async def generate_lab(
         if not DifficultyLevel or not LabCategory:
             raise HTTPException(status_code=503, detail="Enums non disponibles")
         
-        difficulty = DifficultyLevel(skill_level)
-        lab_category = LabCategory(category) if category else None
+        difficulty = DifficultyLevel(request.skill_level)
+        lab_category = LabCategory(request.category) if request.category else None
         
         # Générer le laboratoire
-        lab = await lab_generator.generate_lab(topic, difficulty, lab_category, custom_requirements)
+        lab = await lab_generator.generate_lab(
+            request.topic,
+            difficulty,
+            lab_category,
+            request.custom_requirements
+        )
         
         return {
-            "lab_id": lab.id,
-            "title": lab.title,
-            "description": lab.description,
-            "category": lab.category.value,
-            "difficulty": lab.difficulty.value,
-            "estimated_time": lab.estimated_time,
-            "learning_objectives": lab.learning_objectives,
-            "prerequisites": lab.prerequisites,
-            "tools_required": lab.tools_required,
-            "steps": lab.steps,
-            "hints": lab.hints,
-            "references": lab.references
+            "lab_id": str(lab.id),
+            "title": str(lab.title),
+            "description": str(lab.description),
+            "category": str(lab.category.value if hasattr(lab.category, "value") else lab.category),
+            "difficulty": str(lab.difficulty.value if hasattr(lab.difficulty, "value") else lab.difficulty),
+            "estimated_time": int(lab.estimated_time),
+            "learning_objectives": list(lab.learning_objectives),
+            "prerequisites": list(lab.prerequisites),
+            "tools_required": list(lab.tools_required),
+            "steps": list(lab.steps),
+            "hints": list(lab.hints),
+            "references": list(lab.references)
         }
     except HTTPException:
         raise

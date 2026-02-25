@@ -174,7 +174,7 @@ const ThreeDChat = () => {
   };
 
   const getBoxShadow = (intensity, inner = false) => {
-    const baseIntensity = inner ? intensity * 0.2 : intensity * 0.3;
+    const baseIntensity = inner ? intensity * 0.1 : intensity * 0.3;
     const innerShadow = inner ? 'inset 0 0 20px rgba(0, 255, 255, ' + baseIntensity + ')' : '';
     const outerShadow = '0 0 40px rgba(0, 255, 255, ' + baseIntensity + ')';
     return inner ? innerShadow : outerShadow;
@@ -325,9 +325,11 @@ const ThreeDChat = () => {
                   onMouseLeave={() => setHoveredMessage(null)}
                   style={{
                     boxShadow: hoveredMessage === message.id 
-                      ? '0 0 30px rgba(0, 255, 255, 0.5)'
-                      : '0 0 10px rgba(0, 255, 255, 0.2)',
-                    transform: 'perspective(1000px) rotateY(' + (message.type === 'user' ? '5deg' : '-5deg') + ')'
+                      ? `0 0 40px rgba(0, 255, 255, ${glowIntensity * 0.6}), inset 0 0 20px rgba(0, 255, 255, ${glowIntensity * 0.2})`
+                      : `0 0 20px rgba(0, 255, 255, ${glowIntensity * 0.2})`,
+                    transform: hoveredMessage === message.id
+                      ? `perspective(1000px) rotateY(${message.type === 'user' ? '-10deg' : '10deg'}) rotateX(5deg) scale(1.05)`
+                      : `perspective(1000px) rotateY(${message.type === 'user' ? '5deg' : '-5deg'})`
                   }}
                 >
                   <div className="flex items-start space-x-3">

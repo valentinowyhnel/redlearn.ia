@@ -1,36 +1,47 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import CyberNavbar from './CyberNavbar';
-import Dashboard from './Dashboard';
-import ThreeDChat from './ThreeDChat';
-import Labs from './Labs';
-import VulnLabGenerator from './VulnLabGenerator';
-import AILabGenerator from './AILabGenerator';
-import Quiz from './Quiz';
-import Settings from './Settings';
+
+const Dashboard = lazy(() => import('./Dashboard'));
+const ThreeDChat = lazy(() => import('./ThreeDChat'));
+const Labs = lazy(() => import('./Labs'));
+const VulnLabGenerator = lazy(() => import('./VulnLabGenerator'));
+const AILabGenerator = lazy(() => import('./AILabGenerator'));
+const Quiz = lazy(() => import('./Quiz'));
+const Settings = lazy(() => import('./Settings'));
 
 const CyberLayout = () => {
   const [activeView, setActiveView] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const renderActiveView = () => {
-    switch (activeView) {
-      case 'dashboard':
-        return <Dashboard />;
-      case 'ia-chat':
-        return <ThreeDChat />;
-      case 'vuln-labs':
-        return <VulnLabGenerator />;
-      case 'ai-labs':
-        return <AILabGenerator />;
-      case 'old-labs':
-        return <Labs />;
-      case 'quiz':
-        return <Quiz />;
-      case 'settings':
-        return <Settings />;
-      default:
-        return <Dashboard />;
-    }
+    return (
+      <Suspense fallback={
+        <div className="flex items-center justify-center h-full">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyber-blue"></div>
+        </div>
+      }>
+        {(() => {
+          switch (activeView) {
+            case 'dashboard':
+              return <Dashboard />;
+            case 'ia-chat':
+              return <ThreeDChat />;
+            case 'vuln-labs':
+              return <VulnLabGenerator />;
+            case 'ai-labs':
+              return <AILabGenerator />;
+            case 'old-labs':
+              return <Labs />;
+            case 'quiz':
+              return <Quiz />;
+            case 'settings':
+              return <Settings />;
+            default:
+              return <Dashboard />;
+          }
+        })()}
+      </Suspense>
+    );
   };
 
   return (
@@ -42,7 +53,7 @@ const CyberLayout = () => {
       <div className="flex h-full">
         {/* Sidebar - Optionnel latéral */}
         {sidebarOpen && (
-          <div className="w-80 min-h-screen bg-black/60 backdrop-blur-xl border-r border-cyber-blue/20 overflow-y-auto">
+          <div className="hidden lg:block w-80 min-h-screen bg-black/60 backdrop-blur-xl border-r border-cyber-blue/20 overflow-y-auto">
             <div className="p-6">
               <h2 className="text-lg font-semibold text-cyber-blue mb-4">Panneau de Contrôle</h2>
               
